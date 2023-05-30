@@ -6,8 +6,8 @@ Este trabalho foi realizado como parte da disciplina de Sistemas Distribuídos, 
 
 ### Alunos: 
 * [Jonatas Mota da Silva Junior](https://github.com/jonatasmota404/) 
-* Kaleb Carvalho Santos 
-* Marcus Vinicius Canuto Silva 
+* [Kaleb Carvalho Santos](https://github.com/kalebC)
+* [Marcus Vinicius Canuto Silva](https://github.com/marcuscanuto)
 * [Rodrigo Bezerra Castro Araújo](https://github.com/rodrigocastrro)
 * [Sergio Manoel Claudino Leite](https://github.com/Sergin15/)
 
