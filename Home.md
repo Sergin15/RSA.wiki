@@ -95,6 +95,242 @@ Para utilizar o código RSA em seu projeto, você pode seguir os seguintes passo
 
    O resultado será a mensagem original descriptografada.
 
+## Implementação do Chat
+
+Este é o código de implementação do chat no projeto RSA. O chat é um servidor WebSocket que permite a comunicação em tempo real entre os clientes conectados. Ele inclui as seguintes funcionalidades:
+
+* Envio e recebimento de mensagens cifradas e decifradas utilizando o algoritmo RSA.
+### Requisitos
+
+Certifique-se de ter os seguintes pacotes importados no seu projeto:
+
+```go
+import (
+	b64 "encoding/base64"
+	"fmt"
+	"io/ioutil"
+	"jrsa/src/rsa"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/gorilla/websocket"
+)
+```
+
+## Funcionalidades
+### `chatHandler`
+Esta função é responsável por lidar com as requisições WebSocket e gerenciar a troca de mensagens entre os clientes.
+
+```go
+func chatHandler(w http.ResponseWriter, r *http.Request) {
+	// ParseForm analisa o formulário da requisição HTTP
+	if err := r.ParseForm(); err != nil {
+		fmt.Fprintf(w, "ParseForm() err: %v", err)
+		return
+	}
+
+	// Upgrade atualiza a conexão do servidor HTTP para o protocolo WebSocket
+	upgrader.CheckOrigin = func(r *http.Request) bool { return true }
+	conn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Print("upgrade failed: ", err)
+		return
+	}
+	defer conn.Close()
+
+	for {
+		// ReadMessage lê uma mensagem WebSocket do cliente
+		mt, msg, err := conn.ReadMessage()
+		if err != nil {
+			log.Println("read failed:", err)
+			break
+		}
+
+		// Escreve a mensagem de volta para o cliente
+		err = conn.WriteMessage(mt, []byte(msg))
+		if err != nil {
+			log.Println("write failed:", err)
+			break
+		}
+	}
+}
+```
+### `chatHandlerPk`
+
+Esta função trata a requisição GET para obter a chave pública.
+
+```go
+
+func chatHandlerPk(w http.ResponseWriter, r *http.Request) {
+	// Verifica se o caminho da URL é "/chat/pk"
+	if r.URL.Path != "/chat/pk" {
+		http.Error(w, "404 not found.", http.StatusNotFound)
+		return
+	}
+
+	// Verifica se o método da requisição é GET
+	if r.Method != "GET" {
+		http.Error(w, "Method is not supported.", http.StatusNotFound)
+		return
+	}
+
+	// Cria uma nova instância do objeto RSA
+	rsa := rsa.NewRsa()
+
+	// Obtém a chave pública
+	pk := rsa.GetPublicKey()
+
+	// Configura os cabeçalhos da resposta
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Credentials", "true")
+	w.Header().Set("Access-Control-Allow-Methods", "GET")
+	w.WriteHeader(http.StatusOK)
+
+	// Retorna a chave pública como resposta
+	fmt.Fprintf(w, "{\"pk\": \"%s\"}", pk)
+}
+```
+### `chatHandlerCifra`
+
+Esta função lida com a requisição POST para cifrar uma mensagem.
+
+```go
+func chatHandlerCifra(w http.ResponseWriter, r *http.Request) {
+	// Lê o corpo da requisição
+	body, _ := ioutil.ReadAll(r.Body)
+
+	// Verifica se o caminho da URL é "/chat/cifra"
+	if r.URL.Path != "/chat/cifra" {
+		http.Error(w, "404 not found.", http.StatusNotFound)
+		return
+	}
+
+	// Verifica se o método da requisição é POST
+	if r.Method != "POST" {
+		http.Error(w, "Method is not supported.", http.StatusNotFound)
+		return
+	}
+
+	// Configura os cabeçalhos da resposta
+	w.Header().Set("Content-Type", "text/plain;")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Credentials", "true")
+	w.Header().Set("Access-Control-Allow-Methods", "POST")
+	w.WriteHeader(http.StatusOK)
+
+	// Decodifica a mensagem recebida e divide em partes
+	msgDecoded, _ := b64.StdEncoding.DecodeString(string(body))
+	msgDecodeSplited := strings.Split(string(msgDecoded), "|")
+	
+	// Cria uma nova instância do objeto RSA
+	rsa := rsa.NewRsa()
+
+	// Cifra a mensagem
+	msgCifrada := rsa.Cifra(msgDecodeSplited[0], msgDecodeSplited[1])
+
+	// Retorna a mensagem cifrada como resposta
+	fmt.Fprintf(w, "{\"msg\": \"%s\"}", msgCifrada)
+}
+```
+### `chatHandlerDecifra`
+
+Esta função lida com a requisição POST para decifrar uma mensagem.
+
+```go
+func chatHandlerDecifra(w http.ResponseWriter, r *http.Request) {
+	// Lê o corpo da requisição
+	body, _ := ioutil.ReadAll(r.Body)
+
+	// Verifica se o caminho da URL é "/chat/decifra"
+	if r.URL.Path != "/chat/decifra" {
+		http.Error(w, "404 not found.", http.StatusNotFound)
+		return
+	}
+
+	// Verifica se o método da requisição é POST
+	if r.Method != "POST" {
+		http.Error(w, "Method is not supported.", http.StatusNotFound)
+		return
+	}
+
+	// Configura os cabeçalhos da resposta
+	w.Header().Set("Content-Type", "text/plain;")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+	w.Header().Set("Access-Control-Allow-Credentials", "true")
+	w.Header().Set("Access-Control-Allow-Methods", "POST")
+	w.WriteHeader(http.StatusOK)
+
+	// Cria uma nova instância do objeto RSA
+	rsa := rsa.NewRsa()
+
+	// Decifra a mensagem
+	msgDecoded := rsa.Decifra(string(body))
+
+	// Retorna a mensagem decifrada como resposta
+	fmt.Fprintf(w, "{\"msg\": \"%s\"}", msgDecoded)
+}
+```
+### `Serve`
+
+Esta função inicia o servidor HTTP e configura os manipuladores de rota.
+
+```go
+func Serve() {
+	// Configura o servidor de arquivos estáticos
+	fileServer := http.FileServer(http.Dir("./public"))
+	http.Handle("/", fileServer)
+
+	// Configura os manipuladores de rota para as funcionalidades do chat
+	http.HandleFunc("/chat/cifra", chatHandlerCifra)
+	http.HandleFunc("/chat/decifra", chatHandlerDecifra)
+	http.HandleFunc("/chat/pk", chatHandlerPk)
+	http.HandleFunc("/chat", chatHandler)
+
+	// Inicia o servidor na porta 8080
+	fmt.Printf("Starting server at port 8080\n")
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+## Uso
+Para iniciar o servidor de chat, chame a função Serve() no ponto de entrada do seu programa. Certifique-se de que os pacotes necessários estão importados e que as rotas estão configuradas corretamente. O servidor será iniciado na porta 8080.
+
+### Exemplo de uso:
+
+```go
+package main
+
+import (
+	"fmt"
+	"jrsa/src/rsa"
+	"jrsa/src/chat"
+)
+
+func main() {
+	// Cria uma nova instância do objeto RSA
+	rsa := rsa.NewRsa()
+
+	// Mensagem a ser cifrada
+	msg := "Olá mundo"
+
+	// Obtém a chave pública
+	pk := rsa.GetPublicKey()
+
+	// Cifra a mensagem utilizando a chave pública
+	msgCifrada := rsa.Cifra(msg, pk)
+
+	fmt.Println("String ('"+msg+"') Cifrada: ", msgCifrada)
+	fmt.Println("String decifrada", rsa.Decifra(msgCifrada))
+
+	// Inicia o servidor de chat
+	chat.Serve()
+}
+```
+Certifique-se de ter chamado a função Serve() no seu ponto de entrada, após a cifra e decifra da mensagem com RSA.
+
 ## Conclusão
 
 O algoritmo RSA é uma poderosa técnica de criptografia que permite a comunicação segura e a proteção de informações confidenciais. O código fornecido implementa as operações básicas do RSA em Go, facilitando o uso e a integração em projetos que exijam criptografia RSA. Certifique-se de entender completamente os princípios subjacentes e as considerações de segurança ao usar o algoritmo RSA em cenários reais.
